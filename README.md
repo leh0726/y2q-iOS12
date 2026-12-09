@@ -1,4 +1,9 @@
 # y2q-iOS12
+<p align="left">
+  <img src="./screen1.jpg" height=333>
+  <img src="./screen2.jpg" height=333>
+  <img src="./screen3.jpg" height=333>
+</p>
 
 Samsung Galaxy S20+ 5G (SM-G986N, 코드명 **y2q**, Snapdragon 865)에서 **iOS 12.4.1 (16G102, iPhone X용)** 을
 실행하는 포팅 작업의 도구·패치·문서 모음입니다. 커널은 iOS 16 계열 XNU(8796) 트리에서 빌드한 개발용 커널이고,
