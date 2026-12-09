@@ -1,0 +1,94 @@
+d	755	64	0	/private/var/Keychains
+d	755	0	0	/private/var/Managed Preferences
+d	755	501	501	/private/var/Managed Preferences/mobile
+d	755	0	0	/private/var/MobileAsset
+d	755	0	0	/private/var/MobileDevice
+d	755	501	501	/private/var/MobileDevice/ProvisioningProfiles
+d	700	0	0	/private/var/audit
+d	700	501	501	/private/var/buddy
+d	755	0	0	/private/var/containers
+d	755	0	0	/private/var/containers/Bundle
+d	755	0	0	/private/var/containers/Data
+d	755	0	0	/private/var/containers/Shared
+d	755	0	0	/private/var/db
+d	777	501	501	/private/var/db/UpdateMetrics
+d	750	263	263	/private/var/db/analyticsd
+d	755	0	0	/private/var/db/astris
+d	755	0	0	/private/var/db/com.apple.xpc.launchd
+d	755	0	0	/private/var/db/com.apple.xpc.launchd/config
+d	700	0	0	/private/var/db/com.apple.xpc.roleaccountd.staging
+d	711	257	257	/private/var/db/datadetectors
+d	750	0	0	/private/var/db/diagnostics
+d	755	272	272	/private/var/db/diagnostics/timesync
+d	755	254	254	/private/var/db/findmydevice
+d	700	267	267	/private/var/db/gpsd
+d	755	501	501	/private/var/db/lsd
+d	755	249	249	/private/var/db/ondemand
+d	750	269	269	/private/var/db/reportmemoryexception
+d	755	0	0	/private/var/db/systemstats
+d	750	266	266	/private/var/db/timed
+d	755	0	0	/private/var/db/timezone
+d	755	272	272	/private/var/db/uuidtext
+d	755	0	3	/private/var/empty
+d	755	0	0	/private/var/folders
+d	755	33	33	/private/var/installd
+d	755	0	0	/private/var/log
+d	755	0	0	/private/var/log/asl
+d	755	0	0	/private/var/log/com.apple.xpc.launchd
+d	755	0	0	/private/var/log/ppp
+d	755	0	0	/private/var/logs
+d	755	0	0	/private/var/logs/Baseband
+d	755	501	501	/private/var/logs/mediaserverd
+d	711	501	501	/private/var/mobile
+d	755	501	501	/private/var/mobile/Applications
+d	755	501	501	/private/var/mobile/Containers
+d	755	501	501	/private/var/mobile/Containers/Data
+d	755	501	501	/private/var/mobile/Containers/Shared
+d	711	501	501	/private/var/mobile/Library
+d	700	501	501	/private/var/mobile/Library/AddressBook
+d	755	501	501	/private/var/mobile/Library/Application Support
+d	700	501	501	/private/var/mobile/Library/Caches
+d	700	501	501	/private/var/mobile/Library/Cookies
+d	755	501	501	/private/var/mobile/Library/ExternalAccessory
+d	755	501	501	/private/var/mobile/Library/Inboxes
+d	700	501	501	/private/var/mobile/Library/Keyboard
+d	775	501	501	/private/var/mobile/Library/Logs
+d	775	501	501	/private/var/mobile/Library/Logs/CrashReporter
+d	755	501	501	/private/var/mobile/Library/Logs/CrashReporter/DiagnosticLogs
+d	755	501	501	/private/var/mobile/Library/Logs/com.apple.duetexpertd
+d	755	501	501	/private/var/mobile/Library/Preferences
+d	700	501	501	/private/var/mobile/Library/Safari
+d	700	501	501	/private/var/mobile/Library/WebClips
+d	750	501	501	/private/var/mobile/Media
+d	750	501	501	/private/var/mobile/Media/DCIM
+d	750	501	501	/private/var/mobile/Media/PhotoData
+d	750	501	501	/private/var/mobile/Media/Photos
+d	755	0	0	/private/var/msgs
+d	755	24	24	/private/var/networkd
+d	755	0	0	/private/var/preferences
+d	755	0	0	/private/var/preferences/Logging
+d	755	0	0	/private/var/preferences/Logging/Processes
+d	755	0	0	/private/var/preferences/Logging/Subsystems
+d	750	0	0	/private/var/root
+d	700	0	0	/private/var/root/Library
+d	700	0	0	/private/var/root/Library/Caches
+d	700	0	0	/private/var/root/Library/Logs
+d	700	0	0	/private/var/root/Library/Preferences
+d	775	0	1	/private/var/run
+d	1777	0	0	/private/var/tmp
+d	755	0	0	/private/var/vm
+d	755	25	25	/private/var/wireless
+d	755	25	25	/private/var/wireless/Library
+l	/var/db/timezone/zoneinfo/Asia/Seoul	/private/var/db/timezone/localtime
+l	/usr/share/zoneinfo.default	/private/var/db/timezone/zoneinfo
+f	644	501	501	/private/var/mobile/Library/Preferences/com.apple.VideoProcessing.plist	/var/mobile/Library/Preferences/com.apple.VideoProcessing.plist
+f	644	501	501	/private/var/mobile/Library/Preferences/com.apple.assistant.support.plist	/var/mobile/Library/Preferences/com.apple.assistant.support.plist
+f	644	501	501	/private/var/mobile/Library/Preferences/com.apple.coremedia.plist	/var/mobile/Library/Preferences/com.apple.coremedia.plist
+f	644	501	501	/private/var/mobile/Library/Preferences/com.apple.frontboard.plist	/var/mobile/Library/Preferences/com.apple.frontboard.plist
+f	644	501	501	/private/var/mobile/Library/Preferences/com.apple.keyboard.preferences.plist	/var/mobile/Library/Preferences/com.apple.keyboard.preferences.plist
+f	644	501	501	/private/var/mobile/Library/Preferences/com.apple.migration.plist	/var/mobile/Library/Preferences/com.apple.migration.plist
+f	644	501	501	/private/var/mobile/Library/Preferences/com.apple.purplebuddy.plist	/var/mobile/Library/Preferences/com.apple.purplebuddy.plist
+f	644	501	501	/private/var/mobile/Library/Preferences/com.apple.springboard.plist	/var/mobile/Library/Preferences/com.apple.springboard.plist
+d	700	501	501	/private/var/mobile/tmp
+f	600	501	501	/private/var/mobile/Library/Preferences/com.apple.migration.plist	/var/mobile/Library/Preferences/com.apple.migration.plist
+f	600	0	0	/private/var/root/Library/Preferences/com.apple.migration.plist	/var/root/Library/Preferences/com.apple.migration.plist
