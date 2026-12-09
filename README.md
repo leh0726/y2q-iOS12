@@ -65,6 +65,13 @@ UFS LUN 0의 파티션 (4096바이트 블록):
 
 ### 필요한 것
 - TWRP가 설치된 SM-G986N, USB 케이블, Mac (MacPorts: `android-platform-tools coreutils flock bash`).
+- TWRP를 설치하시려면 OEM 잠금과 부트로더 잠금을 풀으시고,
+폰에서 다운로드 모드에 진입하신 뒤, \
+https://xdaforums.com/t/s20-s20u-s20-twrp.4677536/ 에서 TWRP 리커버리를 다운로드하셔서 Odin의 AP슬롯에 넣으시고, \
+https://eu.dl.twrp.me/gts4lv/vbmeta.tar.html 에서 vbmeta파일을 다운로드하셔서 Odin의 USERDATA 슬롯에 넣으신 뒤, \
+Start를 누르시고 볼륨업+전원키를 누른 채로 부팅하시면 TWRP 리커버리로 부팅하실 수 있습니다. \
+이떄, TWRP 최초 실행 시, Wipe-Format Data에서 초기화를 하신 후, Reboot-Recovery를 하셔야 정상적인 사용이 가능합니다.
+
 - **이 저장소에 없는 빌드 결과물** — 원래 소스(Windows/WSL)는 유실되었고 결과물만 남아 있습니다:
   - 커널 `mach.development.bcm2837.noaging.mmio` (sha256 `80e51e5d…`) — XNU 8796 + 포트 드라이버 빌드에
     `patches/mmio-patch.py`를 적용한 것.
