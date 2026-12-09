@@ -67,7 +67,7 @@ https://eu.dl.twrp.me/gts4lv/vbmeta.tar.html 에서 vbmeta파일을 다운로드
 Start를 누르시고 볼륨업+전원키를 누른 채로 부팅하시면 TWRP 리커버리로 부팅하실 수 있습니다. \
 이떄, TWRP 최초 실행 시, Wipe-Format Data에서 초기화를 하신 후, Reboot-Recovery를 하셔야 정상적인 사용이 가능합니다.
 
-- **이 저장소에 없는 빌드 결과물** — 원래 소스(Windows/WSL)는 유실되었고 결과물만 남아 있습니다:
+- **이 저장소에 없는 빌드 결과물** — 원래 소스는 유실되었고 결과물만 남아 있습니다:
   - 커널 `mach.development.bcm2837.noaging.mmio` (sha256 `80e51e5d…`) — XNU 8796 + 포트 드라이버 빌드에
     `patches/mmio-patch.py`를 적용한 것.
   - `loader.efi` (sha256 `e69a8652…`), USB 로더 부트 이미지 `out/y2q-usb-loader.img` (UEFI FD + DTB 템플릿).
