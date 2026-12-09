@@ -1,8 +1,8 @@
 # y2q-iOS12
 <p align="left">
-  <img src="./screen1.jpg" height=333>
-  <img src="./screen2.jpg" height=333>
-  <img src="./screen3.jpg" height=333>
+  <img src="./IMG_7367.jpeg" height=333>
+  <img src="./IMG_7368.jpeg" height=333>
+  <img src="./IMG_7370.jpeg" height=333>
 </p>
 
 Samsung Galaxy S20+ 5G (SM-G986N, 코드명 **y2q**, Snapdragon 865)에서 **iOS 12.4.1 (16G102, iPhone X용)** 을
