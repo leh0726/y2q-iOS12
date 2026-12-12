@@ -80,7 +80,7 @@ Start를 누르시고 볼륨업+전원키를 누른 채로 부팅하시면 TWRP 
 
 ### 2. 시스템 이미지 만들기 (Apple 서버에서 직접)
 ```bash
-python3 ios12-tools/fetch12.py                      # iPhone X 12.4.1 IPSW에서 rootfs.dmg만 받기 (약 3.5 GB)
+python3 ios12-tools/fetch12.py       # iPhone X 12.4.1 IPSW에서 루트 파일 시스템만 받아 ./rootfs.dmg로 저장 (3.4 GB, 끊기면 다시 실행하면 이어 받음)
 hdiutil attach -nobrowse -readonly rootfs.dmg       # /Volumes/PeaceG16G102.D22D221OS
 python3 tools/build-system-image.py /Volumes/PeaceG16G102.D22D221OS work
 ```

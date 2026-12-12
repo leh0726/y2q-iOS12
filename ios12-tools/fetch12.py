@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Fetch one member of the iOS 12.4.1 iPhone X firmware archive without downloading the rest.
 
-usage: fetch-from-ipsw.py MEMBER OUTPUT
+usage: fetch12.py                  the root file system: 048-77461-095.dmg -> ./rootfs.dmg (3.4 GB)
+       fetch12.py MEMBER OUTPUT    any other member
+       fetch12.py -l               list the members
 
 The IPSW is a ZIP64 archive on Apple's CDN; its directory is read with HTTP range requests and
 the member is streamed (and inflated, if it is compressed) straight to OUTPUT. A download that
@@ -69,8 +71,13 @@ def download(data, method, csize, output):
             have = 0
         if have < csize:
             with fetch(data + have, data + csize - 1) as stream, open(output, 'ab' if have else 'wb') as out:
+                done = have
                 while chunk := stream.read(1 << 20):
                     out.write(chunk)
+                    done += len(chunk)
+                    if done % (64 << 20) < len(chunk) or done == csize:
+                        print(f'\r{output}: {done >> 20} of {csize >> 20} MB', end='', file=sys.stderr, flush=True)
+                print(file=sys.stderr)
         return os.path.getsize(output)
     inflater = zlib.decompressobj(-15)
     written = 0
@@ -84,7 +91,14 @@ def download(data, method, csize, output):
     return written + len(tail)
 
 
+ROOTFS = '048-77461-095.dmg'
+
+
 def main():
+    if len(sys.argv) == 1:
+        sys.argv[1:] = [ROOTFS, 'rootfs.dmg']
+    elif len(sys.argv) != 3 and sys.argv[1:] != ['-l']:
+        sys.exit(__doc__.strip())
     if sys.argv[1] == '-l':
         for e in directory(): print(e[3], e[0])
         return
