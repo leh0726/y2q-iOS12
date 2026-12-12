@@ -54,7 +54,7 @@ def pmic_fix(blob):
 
 kernel, ramdisk, resident, cmdline = sys.argv[1:5]
 out = sys.argv[5] if len(sys.argv) > 5 else 'out/y2q-autoboot12.img'
-TEMPLATE = 'out/y2q-usb-loader.img'
+TEMPLATE = os.environ.get('TEMPLATE', 'out/y2q-usb-loader.img')
 PAGE = 2048
 MAGIC = struct.pack('<I', 0x50554E58)   # "XNUP"
 

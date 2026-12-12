@@ -7,8 +7,9 @@ Samsung Galaxy S20+ 5G (SM-G986N, 코드명 **y2q**, Snapdragon 865)에서 **iOS
 실행하는 포팅 작업의 도구·패치·문서 모음입니다. 커널은 iOS 16 계열 XNU(8796) 트리에서 빌드한 개발용 커널이고,
 부팅은 UEFI(Mu-Silicium 기반) 위에서 자체 XNU 로더(`xnuloader`)가 담당합니다.
 
-> ⚠️ 이 저장소에는 **코드와 문서만** 있습니다. Apple의 iOS 파일, Samsung/Qualcomm 펌웨어, 그리고 커널·로더
-> 바이너리는 들어 있지 않습니다(재배포 불가이거나, 원본 소스가 유실되어 빌드 결과물만 남아 있음 — 아래 참고).
+> ⚠️ 저장소에는 코드와 문서가 있고, 바로 쓸 수 있는 **부트 이미지와 빌드용 바이너리는
+> [Releases](https://github.com/leh0726/y2q-iOS12/releases)** 에 있습니다. Apple의 iOS 시스템 파일은 어디에도 들어 있지
+> 않으며, 설치할 때 Apple 서버에서 직접 받아 만듭니다.
 > 설치하면 **Android의 userdata 파티션 자리를 통째로 씁니다.** Android로 돌아가려면 Odin으로 전체 펌웨어
 > (BL/AP/CP/CSC)를 다시 써야 합니다.
 
@@ -25,7 +26,8 @@ Samsung Galaxy S20+ 5G (SM-G986N, 코드명 **y2q**, Snapdragon 865)에서 **iOS
 | 터치·버튼 | 터치스크린, 전원·볼륨 버튼, 탭하여 깨우기. |
 | 화면 | 화면 끄기/켜기(패널 DSI 명령), 밝기 조절(제어 센터·설정). |
 | 언어 | 한국어 UI (시스템 이미지에 한국어 번역을 다시 넣음). 다른 언어도 같은 방법으로 추가 가능. |
-| 전원 끄기 | "밀어서 전원 끄기"로 전원이 완전히 꺼집니다. |
+| 키보드 | iPhone X형 키보드 (디바이스 트리 `home-button-type = 2`). |
+| 전원 끄기·켜기 | "밀어서 전원 끄기"로 전원이 완전히 꺼지고, 전원 버튼을 길게 눌러 다시 켤 수 있습니다. |
 | 배터리 | 잔량·충전 상태 표시. |
 
 
@@ -68,59 +70,69 @@ UFS LUN 0의 파티션 (4096바이트 블록):
 https://xdaforums.com/t/s20-s20u-s20-twrp.4677536/ 에서 TWRP 리커버리를 다운로드하셔서 Odin의 AP슬롯에 넣으시고, \
 https://eu.dl.twrp.me/gts4lv/vbmeta.tar.html 에서 vbmeta파일을 다운로드하셔서 Odin의 USERDATA 슬롯에 넣으신 뒤, \
 Start를 누르시고 볼륨업+전원키를 누른 채로 부팅하시면 TWRP 리커버리로 부팅하실 수 있습니다. \
-이떄, TWRP 최초 실행 시, Wipe-Format Data에서 초기화를 하신 후, Reboot-Recovery를 하셔야 정상적인 사용이 가능합니다.
+이때, TWRP 최초 실행 시, Wipe-Format Data에서 초기화를 하신 후, Reboot-Recovery를 하셔야 정상적인 사용이 가능합니다.
 
-- **이 저장소에 없는 빌드 결과물** — 원래 소스는 유실되었고 결과물만 남아 있습니다:
-  - 커널 `mach.development.bcm2837.noaging.mmio` (sha256 `80e51e5d…`) — XNU 8796 + 포트 드라이버 빌드에
-    `patches/mmio-patch.py`를 적용한 것.
-  - `loader.efi` (sha256 `e69a8652…`), USB 로더 부트 이미지 `out/y2q-usb-loader.img` (UEFI FD + DTB 템플릿).
-  - 램디스크 `root12-media6.apfs`(포트의 init·도구), `flashboot12.apfs`(stage0).
-  - APFS 이미지 생성 도구 `mkapfs.py` ([leh0726/G986N-iOS](https://github.com/leh0726/G986N-iOS)의 `tools/apfs/`).
-- iOS 12.4.1 (16G102) iPhone X 펌웨어의 루트 파일 시스템 — Apple CDN에서 직접 받습니다:
-  `ios12-tools/fetch12.py` (IPSW 전체를 받지 않고 `rootfs.dmg`만 HTTP range로 받음).
+- Mac에 Python 3, 디스크 여유 공간 약 15 GB (iOS 루트 파일 시스템 3.5 GB + 풀어 놓은 파일 4.5 GB 등).
 
-### 1. 바이너리 패치
+### 1. 릴리스 받기
+[Releases](https://github.com/leh0726/y2q-iOS12/releases)에서 `y2q-ios12-boot.img`를 받습니다.
+부트 이미지를 직접 만들고 싶다면 아래 "직접 빌드"를 보세요.
+
+### 2. 시스템 이미지 만들기 (Apple 서버에서 직접)
 ```bash
-python3 patches/patch-kernel.py mach.development.bcm2837.noaging.mmio kernel.poweroff
-python3 patches/patch-loader.py loader.efi loader-big-hb.efi
+python3 ios12-tools/fetch12.py                      # iPhone X 12.4.1 IPSW에서 rootfs.dmg만 받기 (약 3.5 GB)
+hdiutil attach -nobrowse -readonly rootfs.dmg       # /Volumes/PeaceG16G102.D22D221OS
+python3 tools/build-system-image.py /Volumes/PeaceG16G102.D22D221OS work
 ```
-두 스크립트는 입력의 sha256과 바꿀 바이트를 모두 확인하고, 결과의 sha256도 검증합니다.
+`system12/system12-flash.manifest`의 목록(한국어 포함, 34,686개 파일)대로 Apple 파일을 그대로 복사해
+`work/system12-flash.apfs`를 만듭니다. 결과 sha256은 `c4b56e39…`여야 합니다 (릴리스의 `SHA256SUMS` 참고).
 
-### 2. 시스템 이미지
-1. `rootfs.dmg`를 받아 마운트하고, 시스템을 풀어 놓은 트리(`system12-tree`)와 매니페스트를 만듭니다
-   (`ios12-tools/unpack_apfs.py`, 원래 RAM용으로 영어만 남긴 선택 목록 기반).
-2. 한국어 등 언어 추가: `python3 ios12-tools/add-localizations.py /Volumes/<rootfs> system12-tree system12-flash.manifest`
-3. `mkapfs.py -z -o system12-flash.apfs System=system12-tree,manifest=system12-flash.manifest`
-   (데이터 볼륨이 시작하는 2,042,368 블록 = 약 7.8 GB보다 작아야 합니다. 현재 548,176 블록).
-
-### 3. 데이터 볼륨과 파티션 표 (Mac)
+### 3. 데이터 볼륨 만들기
 ```bash
-tools/make-data-hfs.sh data-hfs.raw          # 219 GB 희소 파일에 HFS+ 생성
-# TWRP에서 읽은 GPT 앞/뒤 8블록으로 새 표 생성
-python3 tools/make-gpt-big.py gpt-head.bin gpt-tail.bin gpt-big/
+tools/make-data-hfs.sh data-hfs.raw     # 219 GB 희소 파일에 빈 HFS+ (실제 디스크 사용은 수백 MB)
 ```
 
-### 4. 부트 이미지
+### 4. 휴대폰에 쓰기 (TWRP)
+휴대폰을 TWRP로 켜고 USB로 연결한 뒤:
 ```bash
+tools/install.sh work/system12-flash.apfs data-hfs.raw y2q-ios12-boot.img
+```
+스크립트가 아래를 순서대로 하고, 매 단계 다시 읽어 확인하며, 하나라도 어긋나면 멈춥니다.
+1. 파티션 표: 현재 표를 읽어 `gpt-*-before-install.bin`으로 저장하고, `userdata`(항목 37)를 지우고 그 자리 전체를
+   `darwin`(항목 38)으로 만든 표를 씀 → TWRP 재시작 (`tools/make-gpt-big.py`: 삼성 기본 표나 예전에 나눈 표가 아니면 멈춤)
+2. 새 `darwin`(sda38) 위치·크기 확인
+3. 시스템 이미지를 `darwin` 0번 블록부터 쓰기
+4. 데이터 볼륨에서 실제로 쓰인 부분만 블록 2042368부터 쓰기
+5. 부트 이미지 쓰기 → iOS로 재부팅
+
+첫 부팅은 `/var`를 채우느라 진행 막대가 오래 보입니다.
+
+### 직접 빌드 (선택)
+커널·로더·램디스크는 원래 소스가 유실되어 빌드 결과물만 남아 있고, 이것을 릴리스에 함께 올려 두었습니다
+(`build-inputs.tar.gz`):
+
+| 파일 | 내용 |
+|---|---|
+| `mach.development.bcm2837.noaging.mmio` | XNU 8796 + 포트 드라이버 개발용 커널 (`patches/mmio-patch.py` 적용본) |
+| `loader.efi` | XNU 로더 (UEFI 앱) |
+| `y2q-usb-loader.img` | UEFI FD(Mu-Silicium 기반) + DTB가 든 부트 이미지 템플릿 |
+| `root12-media6.apfs` | 포트 램디스크 (init, 주입 dylib, 드라이버, GPU·Wi-Fi 펌웨어) |
+| `flashboot12.apfs` | stage0 램디스크 |
+
+```bash
+tar xzf build-inputs.tar.gz && cd build-inputs
+python3 ../patches/patch-kernel.py mach.development.bcm2837.noaging.mmio kernel.poweroff
+python3 ../patches/patch-loader.py loader.efi loader-big-hb.efi
 C="sb_delay=8 cpus=8 bootcpu=7 touchscreen=1 max77705=1 wifi=1 allow_legacy_mach_msg=1 old_spawn_args=1 \
 task_exc_guard_default=0 old_sandbox=1 accel=0 surface12=1 mp_guard_fatal=0 ipc_control_port_options=0 \
 syscfg_stub=1 kern.jetsam_critical_threshold=1 kern.jetsam_delta=1 fb_autorefresh=0 ufs=2 ufs_native=1 \
 root_apfs=ufs_darwin ufs_write=1 var_hfs=ufs_darwin_data"
-PMIC_FIX=1 LOADER=loader-big-hb.efi python3 tools/mk-autoboot12.py \
-  kernel.poweroff root12-media6.apfs flashboot12.apfs "$C" out/y2q-autoboot12.img
+TEMPLATE=y2q-usb-loader.img PMIC_FIX=1 LOADER=loader-big-hb.efi python3 ../tools/mk-autoboot12.py \
+  kernel.poweroff root12-media6.apfs flashboot12.apfs "$C" y2q-ios12-boot.img
 ```
+두 패치 스크립트는 입력의 sha256과 바꿀 바이트를 모두 확인하고, 결과의 sha256도 검증합니다.
 `PMIC_FIX=1`은 UEFI 안 `PmicDxeLa.efi`의 전원 버튼 재검사를 끕니다 (없으면 전원 버튼으로 켤 때 바로 꺼짐).
-
-### 5. 휴대폰에 쓰기 (TWRP)
-`tools/install-big12.sh`가 아래를 순서대로 하고, 매 단계 다시 읽어 확인하며, 하나라도 어긋나면 멈춥니다.
-스크립트 안의 파일 경로를 자신의 것으로 맞춘 뒤 TWRP에 들어간 상태에서 실행합니다.
-1. 휴대폰의 GPT가 예상한 표인지 확인 후 GPT 블록 4개 쓰기 → TWRP 재부팅
-2. 새 `darwin`(sda38) 위치·크기 확인
-3. 시스템 이미지를 `darwin` 0번 블록부터 쓰기
-4. 데이터 볼륨에서 실제로 쓰인 부분(4곳, 약 300 MB)만 블록 2042368부터 쓰기
-5. 부트 이미지 쓰기(`xl restore-boot`) → 재부팅
-
-첫 부팅은 `/var`를 채우느라 진행 막대가 오래 보입니다.
+만든 이미지는 gzip 시간 정보만 빼면 릴리스의 이미지와 같습니다.
 
 ### 되돌리기
 - 부트 이미지만 바꾸기: TWRP에서 `XL_DEVICE=y2q tools/xl restore-boot <이미지>`
@@ -144,7 +156,8 @@ PMIC_FIX=1 LOADER=loader-big-hb.efi python3 tools/mk-autoboot12.py \
 | 경로 | 내용 |
 |---|---|
 | `patches/` | 커널·로더 바이너리 패치 (`patch-kernel.py`, `patch-loader.py`, `mmio-patch.py`) |
-| `tools/` | 부트 이미지 생성, 설치 스크립트, GPT·데이터 볼륨 생성, USB 로더 드라이버 `xl` |
+| `tools/` | 설치 스크립트, 시스템 이미지·부트 이미지·GPT·데이터 볼륨 생성, APFS 생성기 `apfs/mkapfs.py`, USB 로더 드라이버 `xl` |
+| `system12/` | 시스템 이미지 파일 목록(매니페스트)과 포트의 데모 앱 |
 | `inject/` | iOS 프로세스에 주입하는 dylib 소스 (backboardd: 화면·밝기·패널 끄기, 터치, SpringBoard 등) |
 | `root12/` | 포트 램디스크의 설정 (`inject.conf`, `var.skel`, LaunchDaemons) |
 | `ios12-tools/` | iOS 12 펌웨어 받기·풀기, 디버깅 도구 |

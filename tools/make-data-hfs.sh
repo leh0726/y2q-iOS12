@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Make the /var data volume (HFS+, journaled, case-sensitive, "Data") on the Mac, as a sparse file of exactly
 # the size of darwin's writable part (blocks 2042368..end of the 59443707-block darwin = 57401339 blocks).
-# tools/install-big12.sh then copies only the parts newfs_hfs wrote (4 extents, ~300 MB) to the phone.
+# tools/install.sh then copies only the parts newfs_hfs wrote (4 extents, ~300 MB) to the phone.
 # usage: make-data-hfs.sh OUT.raw
 set -eu
 F=$1
