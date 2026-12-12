@@ -62,7 +62,7 @@ UFS LUN 0의 파티션 (4096바이트 블록):
 ## 설치
 
 ### 필요한 것
-- TWRP가 설치된 SM-G986N, USB 케이블, Mac (MacPorts: `android-platform-tools coreutils flock bash`).
+- TWRP가 설치된 SM-G986N, USB 케이블, Odin과 삼성 USB 드라이버가 설치된 윈도우 PC, Mac (MacPorts: `android-platform-tools coreutils flock bash`).
 - TWRP를 설치하시려면 OEM 잠금과 부트로더 잠금을 풀으시고,
 폰에서 다운로드 모드에 진입하신 뒤, \
 https://xdaforums.com/t/s20-s20u-s20-twrp.4677536/ 에서 TWRP 리커버리를 다운로드하셔서 Odin의 AP슬롯에 넣으시고, \
