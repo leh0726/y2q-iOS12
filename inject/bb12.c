@@ -766,6 +766,21 @@ static int patch(void *where, void *target)
 
 void touch12_start(void);
 
+/* WORD (like "gl=1") among the space-separated boot-args, whole */
+static int has_word(const char *s, const char *word)
+{
+	for (const char *p = s; *p; p++) {
+		if (p != s && p[-1] != ' ')
+			continue;
+		const char *a = p, *b = word;
+		while (*b && *a == *b)
+			a++, b++;
+		if (!*b && (*a == ' ' || *a == 0))
+			return 1;
+	}
+	return 0;
+}
+
 __attribute__((constructor)) static void init(void)
 {
 	touch12_start();
@@ -822,4 +837,20 @@ __attribute__((constructor)) static void init(void)
 		num("redwood: backboardd: CoreAnimation's Metal job skipped (0 = yes): ", patch_word(at, 0x14000005));
 	else
 		say("redwood: backboardd: CoreAnimation's Metal job NOT patched (not the expected code)\n");
+
+	/*
+	 * With boot-arg gl=1 (and gpu=1 for the Adreno) CoreAnimation draws through OpenGL ES: our
+	 * libredwood-gl.dylib (the iOS 16 port's eagl.c, Mesa/freedreno behind it) replaces EAGLContext's
+	 * methods when it loads, before the render server makes its first context. Metal stays nil
+	 * (accel=0), so CoreAnimation's renderer() goes on to [EAGLContext initWithAPI:] and takes ours.
+	 */
+	int (*by_name)(const char *, void *, unsigned long *, void *, unsigned long) = dlsym(RTLD_DEFAULT, "sysctlbyname");
+	static char args[1024];
+	unsigned long size = sizeof(args) - 1;
+	if (by_name && by_name("kern.bootargs", args, &size, 0, 0) == 0 && has_word(args, "gl=1")) {
+		if (dlopen("/redwood/lib/libredwood-gl.dylib", 1))
+			say("redwood: backboardd: OpenGL ES library loaded (gl=1)\n");
+		else
+			say("redwood: backboardd: gl=1 but /redwood/lib/libredwood-gl.dylib DID NOT LOAD; software rendering\n");
+	}
 }

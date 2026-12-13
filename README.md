@@ -26,13 +26,14 @@ Samsung Galaxy S20+ 5G (SM-G986N, 코드명 **y2q**, Snapdragon 865)에서 **iOS
 | 터치·버튼 | 터치스크린, 전원·볼륨 버튼, 탭하여 깨우기. |
 | 화면 | 화면 끄기/켜기(패널 DSI 명령), 밝기 조절(제어 센터·설정). |
 | 언어 | 한국어 UI (시스템 이미지에 한국어 번역을 다시 넣음). 다른 언어도 같은 방법으로 추가 가능. |
+| GPU 가속 | Adreno 650이 Mesa(freedreno)로 화면을 그립니다. 60 Hz, 티어링 없음. |
 | 키보드 | iPhone X형 키보드 (디바이스 트리 `home-button-type = 2`). |
 | 전원 끄기·켜기 | "밀어서 전원 끄기"로 전원이 완전히 꺼지고, 전원 버튼을 길게 눌러 다시 켤 수 있습니다. |
 | 배터리 | 잔량·충전 상태 표시. |
 
 
 ### 작동하지 않거나 확인 안 된 것
-- **GPU 가속 없음**: 화면은 소프트웨어로 그립니다(`accel=0`). 설정 앱 밝기 슬라이더처럼 무거운 화면은 느립니다.
+- **Metal 없음**: 화면은 OpenGL ES로 GPU가 그리지만, 앱이 쓰는 Metal은 아직 없습니다.
 - **셀룰러/통화**: 없음 (모뎀 미지원).
 - **카메라**: 없음.
 - **Wi-Fi**: 커널이 무선 칩(BCM4375)을 켜지만, iOS 12에서 실제 네트워크 접속은 확인되지 않았습니다.
@@ -128,11 +129,12 @@ python3 ../patches/patch-kernel.py mach.development.bcm2837.noaging.mmio kernel.
 python3 ../patches/patch-loader.py loader.efi loader-big-hb.efi
 C="sb_delay=8 cpus=8 bootcpu=7 touchscreen=1 max77705=1 wifi=1 allow_legacy_mach_msg=1 old_spawn_args=1 \
 task_exc_guard_default=0 old_sandbox=1 accel=0 surface12=1 mp_guard_fatal=0 ipc_control_port_options=0 \
-syscfg_stub=1 kern.jetsam_critical_threshold=1 kern.jetsam_delta=1 fb_autorefresh=0 ufs=2 ufs_native=1 \
-root_apfs=ufs_darwin ufs_write=1 var_hfs=ufs_darwin_data"
+syscfg_stub=1 kern.jetsam_critical_threshold=1 kern.jetsam_delta=1 fb_autorefresh=1 ufs=2 ufs_native=1 \
+root_apfs=ufs_darwin ufs_write=1 var_hfs=ufs_darwin_data gpu=1 gl=1 glwait=1"
 TEMPLATE=y2q-usb-loader.img PMIC_FIX=1 LOADER=loader-big-hb.efi python3 ../tools/mk-autoboot12.py \
   kernel.poweroff root12-media6.apfs flashboot12.apfs "$C" y2q-ios12-boot.img
 ```
+GPU 가속을 쓰려면 램디스크에 그래픽 라이브러리를 넣어야 합니다 (`gpu/build.sh`, 아래 "GPU 가속").
 두 패치 스크립트는 입력의 sha256과 바꿀 바이트를 모두 확인하고, 결과의 sha256도 검증합니다.
 `PMIC_FIX=1`은 UEFI 안 `PmicDxeLa.efi`의 전원 버튼 재검사를 끕니다 (없으면 전원 버튼으로 켤 때 바로 꺼짐).
 만든 이미지는 gzip 시간 정보만 빼면 릴리스의 이미지와 같습니다.
@@ -140,6 +142,19 @@ TEMPLATE=y2q-usb-loader.img PMIC_FIX=1 LOADER=loader-big-hb.efi python3 ../tools
 ### 되돌리기
 - 부트 이미지만 바꾸기: TWRP에서 `XL_DEVICE=y2q tools/xl restore-boot <이미지>`
 - Android로 복구: Odin으로 전체 펌웨어(BL/AP/CP/CSC, PIT 포함) 다시 쓰기.
+
+## GPU 가속
+iOS 16 포팅([leh0726/G986N-iOS](https://github.com/leh0726/G986N-iOS))과 같은 방식입니다. CoreAnimation이 OpenGL ES로
+그리고, `libredwood-gl.dylib`(`gpu/src/eagl.c`)가 그 호출을 Mesa(freedreno)로 넘겨 Adreno 650이 그립니다.
+```bash
+git clone https://github.com/leh0726/G986N-iOS ../G986N-iOS     # Mesa 패치와 GPU 드라이버 연결부
+gpu/build.sh ../G986N-iOS gpu-work                              # Mac + Xcode, 약 10분
+# gpu-work/out/의 두 라이브러리를 램디스크 lib/에, inject/bb12.c로 만든 libredwood-bb12.dylib을 넣고
+# root12/root12-gl.manifest로 다시 묶습니다:
+#   python3 tools/apfs/mkapfs.py -z --plain fw -o root12-gl.apfs redwood=DIR,manifest=root12/root12-gl.manifest
+```
+부팅 인자: `gpu=1`(Adreno 켜기) `gl=1`(backboardd가 GL 라이브러리를 불러옴) `glwait=1`(프레임마다 GPU 완료를
+기다림, 없으면 티어링) `fb_autorefresh=1`(패널 60 Hz). `glshaders=1`이면 모든 셰이더를 로그에 남깁니다.
 
 ## 개발 / 디버깅
 - 볼륨 키를 누른 채 부팅하면 로더가 USB 명령 모드가 됩니다. 그 상태에서 다른 커널을 메모리로만 띄울 수 있습니다:
@@ -160,6 +175,7 @@ TEMPLATE=y2q-usb-loader.img PMIC_FIX=1 LOADER=loader-big-hb.efi python3 ../tools
 |---|---|
 | `patches/` | 커널·로더 바이너리 패치 (`patch-kernel.py`, `patch-loader.py`, `mmio-patch.py`) |
 | `tools/` | 설치 스크립트, 시스템 이미지·부트 이미지·GPT·데이터 볼륨 생성, APFS 생성기 `apfs/mkapfs.py`, USB 로더 드라이버 `xl` |
+| `gpu/` | GPU 가속: Mesa·GL 라이브러리 빌드 스크립트, `eagl.c`, iOS 12 OpenGLES 표 확인 도구 |
 | `system12/` | 시스템 이미지 파일 목록(매니페스트)과 포트의 데모 앱 |
 | `inject/` | iOS 프로세스에 주입하는 dylib 소스 (backboardd: 화면·밝기·패널 끄기, 터치, SpringBoard 등) |
 | `root12/` | 포트 램디스크의 설정 (`inject.conf`, `var.skel`, LaunchDaemons) |

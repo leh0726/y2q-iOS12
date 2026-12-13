@@ -1,5 +1,27 @@
 # iOS 12.4.1 (16G102) on SM-G986N — handoff notes (Mac)
 
+> **2026-12-13: GPU acceleration works (Adreno 650, Mesa/freedreno, 60 Hz, no tearing — user confirmed).**
+> The iOS 16 port's route: CoreAnimation draws through OpenGL ES (EAGLContext) and `libredwood-gl.dylib` (G986N-iOS
+> `userland/src/eagl.c`) hands its calls to Mesa (`libOSMesa.8.dylib`, freedreno over the kernel's RedwoodGPU).
+> - Built on the Mac for iOS 12.0: `y2q-iOS12/gpu/build.sh G986N-iOS WORKDIR` (work copy `gpu12/`). Mesa 25.0.7 +
+>   G986N-iOS tools/mesa patches (CRLF! strip \r first); needs GNU bison 3.8 (built into gpu12/host; macOS bison
+>   2.3 fails ir3_parser.y); meson in a venv. All imports exist in 16G102 (`gpu/check-imports.py`).
+> - iOS 12 OpenGLES table: every stub's entry = iOS 16 offset + 0x20, context at +0x20, and
+>   -[EAGLContext getMacroContextPrivate] returns table+0x20 — so CoreAnimation sees iOS 16's layout and eagl.c's
+>   table is used unchanged (`gpu/glslots12.py` → `gpu/eagl_slots12.txt`).
+> - iOS 12 CA writes half constants as `1.h`; Mesa refused 4 fragment shaders. eagl.c's my_glShaderSource now
+>   blanks an `h` suffix after a number.
+> - bb12.c: with boot-arg `gl=1` dlopens /redwood/lib/libredwood-gl.dylib (Metal stays nil: accel=0).
+> - Tearing: bb12 memcpy's CA's surface at SwapEnd, before the GPU is done (the kernel's RedwoodWaitsForGPU wait
+>   covers only the surface it gets) → `glwait=1` (glFinish per frame; frames 2-9 ms). Stutter: panel got 30 fps
+>   with `fb_autorefresh=0` → `fb_autorefresh=1` (60 fps; panel off and brightness still work — user checked).
+> - Boot-args added: `gpu=1 gl=1 glwait=1 fb_autorefresh=1`. Ramdisk `g986n-run/userland/root12-gl.apfs` (media6
+>   + libOSMesa + libredwood-gl + new bb12; manifest `y2q-iOS12/root12/root12-gl.manifest`). Boot partition:
+>   `out/y2q-autoboot12-gpu.img` sha256 662a1bab… (written 2026-12-13). USB test: `gpu12/run-gl.sh`
+>   (FB_AR=, EXTRA=). glshaders=1 logs every shader.
+> - Wi-Fi (next): kernel brings BCM4375 up, firmware 18.41.117, scan hears APs; nothing joins (no fw/network)
+>   and wifid/Settings do not see the radio.
+
 > **2026-12-09 (later): whole storage, kept /var, Korean, power off.** The phone has NO Android partitions left
 > for data: GPT entry 37 (userdata) zeroed, darwin (entry 38, sda38) = LBA 3015168..62458874 (59443707 blocks,
 > ~228 GiB); table in `g986n-run/gpt-big-20261209/gpt-{head,tail}.new`, before it `before-*.bin`. Odin restores
