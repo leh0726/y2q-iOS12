@@ -13,7 +13,7 @@ Samsung Galaxy S20+ 5G (SM-G986N, 코드명 **y2q**, Snapdragon 865)에서 **iOS
 > 설치하면 **Android의 userdata 파티션 자리를 통째로 씁니다.** Android로 돌아가려면 Odin으로 전체 펌웨어
 > (BL/AP/CP/CSC)를 다시 써야 합니다.
 
-## 현재 상태 (2026-12-09)
+## 현재 상태 (2026-12-13)
 
 ### 작동하는 것
 | 기능 | 내용 |
@@ -121,6 +121,7 @@ Step 3에서 오류가 발생해 중단되는 경우가 간혹 있습니다. 케
 | `loader.efi` | XNU 로더 (UEFI 앱) |
 | `y2q-usb-loader.img` | UEFI FD(Mu-Silicium 기반) + DTB가 든 부트 이미지 템플릿 |
 | `root12-media6.apfs` | 포트 램디스크 (init, 주입 dylib, 드라이버, GPU·Wi-Fi 펌웨어) |
+| `root12-gl.apfs` | 위 램디스크 + GPU 가속 라이브러리 (Mesa `libOSMesa`, `libredwood-gl`, `gl=1`을 아는 `libredwood-bb12`) |
 | `flashboot12.apfs` | stage0 램디스크 |
 
 ```bash
@@ -132,9 +133,10 @@ task_exc_guard_default=0 old_sandbox=1 accel=0 surface12=1 mp_guard_fatal=0 ipc_
 syscfg_stub=1 kern.jetsam_critical_threshold=1 kern.jetsam_delta=1 fb_autorefresh=1 ufs=2 ufs_native=1 \
 root_apfs=ufs_darwin ufs_write=1 var_hfs=ufs_darwin_data gpu=1 gl=1 glwait=1"
 TEMPLATE=y2q-usb-loader.img PMIC_FIX=1 LOADER=loader-big-hb.efi python3 ../tools/mk-autoboot12.py \
-  kernel.poweroff root12-media6.apfs flashboot12.apfs "$C" y2q-ios12-boot.img
+  kernel.poweroff root12-gl.apfs flashboot12.apfs "$C" y2q-ios12-boot.img
 ```
-GPU 가속을 쓰려면 램디스크에 그래픽 라이브러리를 넣어야 합니다 (`gpu/build.sh`, 아래 "GPU 가속").
+`root12-gl.apfs`에는 GPU 라이브러리가 이미 들어 있습니다. 직접 빌드하려면 아래 "GPU 가속"을 보세요
+(`root12-media6.apfs`와 `gpu=1 gl=1 glwait=1` 없이 만들면 소프트웨어 렌더링입니다).
 두 패치 스크립트는 입력의 sha256과 바꿀 바이트를 모두 확인하고, 결과의 sha256도 검증합니다.
 `PMIC_FIX=1`은 UEFI 안 `PmicDxeLa.efi`의 전원 버튼 재검사를 끕니다 (없으면 전원 버튼으로 켤 때 바로 꺼짐).
 만든 이미지는 gzip 시간 정보만 빼면 릴리스의 이미지와 같습니다.
