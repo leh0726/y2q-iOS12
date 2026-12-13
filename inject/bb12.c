@@ -567,6 +567,256 @@ static void dsi_dump(void)
 	}
 }
 
+
+/*
+ * The charger. The kernel's max77705 driver only reads (the fuel gauge and two charger status registers), so
+ * nothing ever turns the MAX77705's charger on: plugged in, the battery does not fill. Its bus is two pins driven
+ * by hand (GPIO28 SDA, GPIO29 SCL, TLMM north tile, open drain), the same way the kernel driver does; the pins
+ * are reached through redwood_mmio. The kernel drives them too, for a few ms every 5 s: a register is taken only
+ * when two reads agree.
+ * What they showed (USB cable in): CHG_CNFG_00 (0xb7) = 0x15, mode 5 (charger and buck on) with the watchdog on
+ * (bit 4); CHG_DETAILS_01 (0xb4) = 0x3b: battery fine, charger state 0xb = off because the watchdog ran out.
+ * Android's driver clears that watchdog all the time; here nothing did. So every 30 s: CHG_CNFG_06 (0xbd)
+ * WDTCLR [1:0] = 01. The watchdog stays on: should backboardd stop, so does charging.
+ * With that it charged (state 1), but at the firmware's 500 mA (CHG_CNFG_02 0xb9 [5:0] = 0x0a, 50 mA steps)
+ * the phone, screen and GPU on, still used more than came in. So: charge current 1500 mA (0x1e), input limit
+ * CHG_CNFG_09 (0xc0) 0x13 -> 0x3c (the chip's input regulation lowers it on a weaker charger). The battery's own
+ * current (fuel gauge 0x36, register 0x0a, 156.25 uA a step, more than 0 while charging) is written down too.
+ */
+#define TLMM_N 0x0f900000UL
+#define CFG(n) (TLMM_N + 0x1000UL * (n))
+#define IO(n) (TLMM_N + 0x1000UL * (n) + 4)
+#define OE (1u << 9)
+static unsigned long cfg_pin[2];      /* SDA, SCL: input, function 0 */
+static unsigned long long (*Abs)(void);
+
+static void spin(unsigned us)
+{
+	unsigned long long end = Abs() + 24ULL * us;      /* 24 MHz timebase */
+	while (Abs() < end)
+		;
+}
+
+static void pin_line(int which, int high)
+{
+	int ok;
+	unsigned pin = which ? 29 : 28;
+	if (high) {
+		redwood_mmio(1, CFG(pin), cfg_pin[which] & ~OE, &ok);
+	} else {
+		redwood_mmio(1, IO(pin), 0, &ok);
+		redwood_mmio(1, CFG(pin), cfg_pin[which] | OE, &ok);
+	}
+	spin(5);
+}
+
+static int pin_level(int which)
+{
+	int ok;
+	return redwood_mmio(0, IO(which ? 29 : 28), 0, &ok) & 1;
+}
+
+static int scl_up(void)
+{
+	pin_line(1, 1);
+	for (int i = 0; !pin_level(1); i++) {
+		if (i > 200)
+			return 0;
+		spin(5);
+	}
+	return 1;
+}
+
+static void i2c_start(void) { pin_line(0, 1); scl_up(); pin_line(0, 0); pin_line(1, 0); }
+static void i2c_stop(void) { pin_line(0, 0); scl_up(); pin_line(0, 1); }
+
+static int i2c_put(unsigned byte)
+{
+	for (int bit = 7; bit >= 0; bit--) {
+		pin_line(0, (byte >> bit) & 1);
+		if (!scl_up())
+			return 0;
+		pin_line(1, 0);
+	}
+	pin_line(0, 1);
+	if (!scl_up())
+		return 0;
+	int ack = !pin_level(0);
+	pin_line(1, 0);
+	return ack;
+}
+
+static unsigned i2c_get(int last)
+{
+	unsigned byte = 0;
+	pin_line(0, 1);
+	for (int bit = 7; bit >= 0; bit--) {
+		scl_up();
+		byte |= (unsigned)pin_level(0) << bit;
+		pin_line(1, 0);
+	}
+	pin_line(0, last);
+	scl_up();
+	pin_line(1, 0);
+	pin_line(0, 1);
+	return byte;
+}
+
+static int i2c_recover(void)
+{
+	if (pin_level(0) && pin_level(1))
+		return 1;
+	if (!pin_level(1))
+		return 0;
+	for (int i = 0; i < 9 && !pin_level(0); i++) {
+		pin_line(1, 0);
+		scl_up();
+	}
+	i2c_stop();
+	return pin_level(0) && pin_level(1);
+}
+
+/* one byte of register reg of the device at address 7-bit, or -1 */
+static int chg_read1(unsigned address, unsigned reg)
+{
+	if (!i2c_recover())
+		return -1;
+	int v = -1;
+	i2c_start();
+	if (i2c_put(address << 1) && i2c_put(reg)) {
+		i2c_start();
+		if (i2c_put(address << 1 | 1))
+			v = (int)i2c_get(1);
+	}
+	i2c_stop();
+	return v;
+}
+
+static int chg_read(unsigned reg)
+{
+	for (int tries = 0; tries < 6; tries++) {
+		int a = chg_read1(0x69, reg), b = chg_read1(0x69, reg);
+		if (a >= 0 && a == b)
+			return a;
+	}
+	return -1;
+}
+
+/* a sixteen-bit fuel gauge register (low byte first), or -100000 */
+static long fg_read16(unsigned reg)
+{
+	for (int tries = 0; tries < 6; tries++) {
+		int v[2][2];
+		for (int k = 0; k < 2; k++) {
+			v[k][0] = v[k][1] = -1;
+			if (!i2c_recover())
+				continue;
+			i2c_start();
+			if (i2c_put(0x36 << 1) && i2c_put(reg)) {
+				i2c_start();
+				if (i2c_put(0x36 << 1 | 1)) {
+					v[k][0] = (int)i2c_get(0);
+					v[k][1] = (int)i2c_get(1);
+				}
+			}
+			i2c_stop();
+		}
+		if (v[0][0] >= 0 && v[0][0] == v[1][0] && v[0][1] == v[1][1])
+			return v[0][0] | v[0][1] << 8;
+	}
+	return -100000;
+}
+
+static int chg_write1(unsigned reg, unsigned value)
+{
+	if (!i2c_recover())
+		return 0;
+	i2c_start();
+	int ok = i2c_put(0x69 << 1) && i2c_put(reg) && i2c_put(value);
+	i2c_stop();
+	return ok;
+}
+
+static int chg_setup(void)
+{
+	int ok = 1;
+	Abs = dlsym(RTLD_DEFAULT, "mach_absolute_time");
+	if (!Abs)
+		return 0;
+	cfg_pin[0] = redwood_mmio(0, CFG(28), 0, &ok) & ~((0xfUL << 2) | OE);
+	cfg_pin[1] = redwood_mmio(0, CFG(29), 0, &ok) & ~((0xfUL << 2) | OE);
+	return ok;
+}
+
+static void *charger_job(void *unused)
+{
+	(void)unused;
+	if (!chg_setup()) {
+		say("redwood: charger: pins NOT reached\n");
+		return 0;
+	}
+	char line[160] = "redwood: charger: 0xb0..0xc6:";
+	int n = 29;
+	for (unsigned reg = 0xb0; reg <= 0xc6; reg++) {
+		int v = chg_read(reg);
+		const char *hx = "0123456789abcdef";
+		line[n++] = ' ';
+		if (v < 0) {
+			line[n++] = '-'; line[n++] = '-';
+		} else {
+			line[n++] = hx[v >> 4]; line[n++] = hx[v & 15];
+		}
+	}
+	line[n++] = '\n';
+	write(2, line, n);
+	int said = 0, last = -2;
+	unsigned (*Sleep)(unsigned) = dlsym(RTLD_DEFAULT, "sleep");
+	long said_limits = -1;
+	for (;;) {
+		/* the limits, again whenever they are not ours (a new cable may set the input limit back) */
+		int cnfg2 = chg_read(0xb9), cnfg9 = chg_read(0xc0);
+		if (cnfg9 >= 0 && (cnfg9 & 0x7f) != 0x3c)
+			for (int tries = 0; tries < 4 && !chg_write1(0xc0, (unsigned)(cnfg9 & 0x80) | 0x3c); tries++)
+				;
+		if (cnfg2 >= 0 && (cnfg2 & 0x3f) != 0x1e)
+			for (int tries = 0; tries < 4 && !chg_write1(0xb9, (unsigned)(cnfg2 & 0xc0) | 0x1e); tries++)
+				;
+		long limits = chg_read(0xc0) * 1000L + chg_read(0xb9);
+		if (limits != said_limits) {
+			said_limits = limits;
+			num("redwood: charger: limits now (0xc0 x1000 + 0xb9) ", limits);
+		}
+		int cnfg6 = chg_read(0xbd);
+		int ok = 0;
+		for (int tries = 0; cnfg6 >= 0 && !ok && tries < 4; tries++)
+			ok = chg_write1(0xbd, (unsigned)(cnfg6 & ~3) | 1);
+		if (Sleep)
+			Sleep(2);
+		int details = chg_read(0xb4);
+		int state = details < 0 ? -1 : details & 0xf;
+		long raw = fg_read16(0x0a);
+		long ma = raw == -100000 ? -100000 : (long)(short)raw * 15625 / 100000;
+		if (state != last || said < 400) {
+			said++;
+			last = state;
+			num("redwood: charger: cleared(1) + 10 x state (1 CC, 2 CV, 4 done, 11 wdt) ", ok + 10L * state);
+			num("redwood: charger: battery current mA (+ charging) ", ma);
+		}
+		if (!Sleep)
+			break;
+		Sleep(28);
+	}
+	return 0;
+}
+
+static void start_charger(void)
+{
+	int (*Thread)(void *, void *, void *(*)(void *), void *) = dlsym(RTLD_DEFAULT, "pthread_create");
+	static char th[64];
+	if (Thread)
+		Thread(th, 0, charger_job, 0);
+}
+
 static int my_set_layer(void *fb, int layer, void *surface, double a, double b, double c, double d,
     double e, double f, double g, double h, int flags)
 {
@@ -577,6 +827,7 @@ static int my_set_layer(void *fb, int layer, void *surface, double a, double b, 
 		CallScalar = dlsym(RTLD_DEFAULT, "IOConnectCallScalarMethod");
 		num("redwood: backboardd: framebuffer connection ", fb_conn);
 		dsi_dump();
+		start_charger();
 
 	}
 	brightness_hook();

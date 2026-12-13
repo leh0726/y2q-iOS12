@@ -1,0 +1,9 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ arm64-ios ]
+install-name: '/usr/lib/libSystem.B.dylib'
+current-version: 1252.250.1
+exports:
+  - targets: [ arm64-ios ]
+    symbols: [ _write, _dlopen, _dlsym, _sigaction, __dyld_get_image_vmaddr_slide, dyld_stub_binder ]
+...

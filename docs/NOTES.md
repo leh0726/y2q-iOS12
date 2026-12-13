@@ -274,3 +274,49 @@ tools/recording.py copied from the ref repo; ffmpeg is not installed, so analyse
   round-trips root12.apfs (checked: same files, modes, links). `root12/` is the unpacked tree.
 - `symbolicate.py` / `objcnames.py CACHE SLIDE ADDR...` — name crash addresses (exported/local
   symbols; ObjC methods for `<redacted>` code).
+
+## 2026-12-13: Wi-Fi, Safari, full system image, keyboard, charging, haptics
+
+- **Wi-Fi** (`inject/wifi12.c`, inserted into `wifid`). The kernel's brcmfmac (BCM4375), the RedwoodWLAN service
+  and the apple80211 ioctls come from the iOS 16 port. 16G102's wifid differs: it finds its device with
+  `IOServiceMatching("IO80211Interface")` and `IOObjectConformsTo(svc, "IO80211Interface")` (both patched to
+  accept RedwoodWLAN); its SCAN_REQ (type 10) is 2516 bytes (128 channels at 0x48) against the kernel's 5456,
+  and SCAN_RESULT (11) / CURRENT_NETWORK (103) are 152 bytes with the IEs behind a pointer at 0x90 (length at
+  0x8a) against the kernel's 1164 with the IEs inline at 0x8c; `ioctl` is patched to translate. ioctl and
+  vm_protect share a page in libsystem_kernel: the patcher calls the mach trap (-14) itself.
+- **Status bar Wi-Fi icon** (`inject/sb12.c`). -[SBStatusBarStateAggregator _updateDataNetworkItem] shows Wi-Fi when
+  the primary subscription's dataConnectionType is 12 and isProvidingDataConnection. Type 12 is set by
+  -[SBTelephonyManager _updateWifiState] (Wi-Fi powered, primary, associated), which wifid's link events never
+  trigger here; a 5 s main-queue timer calls it. isProvidingDataConnection is CommCenter's, absent: a Wi-Fi type
+  counts as providing. (Posting SBWifiManager notifications or calling _updateDataNetworkItem directly from
+  the timer threw inside SpringBoard: respring.)
+- **Safari** (`inject/webkit12.c`). WebCore::IOSurface::convertToFormat uses IOSurfaceAcceleratorCreate (NULL:
+  no scaler) and adds its NULL run-loop source (bad access at 0x60). IOSurface's accelerator calls go through
+  a function-pointer table in its __DATA (unslid 0x1bafedce0: +0xf8 Create, +0x118 GetRunLoopSource, +0x28
+  Transform); they are replaced with a fake scaler that refuses to transform. Look them up in IOSurface's own
+  handle: IOSurfaceAccelerator.framework exports the same names. App code pages cannot be patched (SIGABRT).
+  Any library inserted into MobileSafari made _SFSafariContainerPath's dispatch_once block throw; its answer
+  is pre-filled (token 0x1bb08e148 = ~0, value 0x1bb08e130 = HOME).
+- **Boxes instead of letters** on web pages: system12-flash.manifest lacked ~96k of Apple's files (framework
+  resources). `tools/make-full-manifest.py` → `system12/system12-full.manifest` (197,446 entries, 935,083
+  blocks, sha256 c3f81427...).
+- **iPhone X keyboard**. UIKit draws it when -[UIDevice _hasHomeButton] is NO, i.e. MobileGestalt's
+  HomeButtonType (JwLB44/jEB8aFDpXQ16Tuw) is 2, read from `IODeviceTree:/buttons` home-button-type (the earlier
+  /product entry is never read). The loader's root node `defaults` (one property, kern.vm_compressor = 2)
+  becomes `buttons` / `home-button-type` (patch-loader.py). The kernel asserts on a missing /defaults
+  (pmap: `err == kSuccess`, instant reboot): its four "/defaults" lookups now read "/chosen" (patch-kernel.py),
+  and vm_compressor=2 is a boot-arg. MobileGestalt's cache on /var
+  (systemgroup.com.apple.mobilegestaltcache/.../com.apple.MobileGestalt.plist) keeps old answers:
+  wifi12.c removes it when the device tree and MobileGestalt disagree (takes effect at the next boot).
+- **Slow switches and sliders**. -[UIDevice _feedbackSupportLevel] is 2 when MobileGestalt gqDnklGQnpv5ilgh5uHckw
+  (/product/haptics has `closed-loop`); then every UISwitch/UISlider asks mediaserverd's haptic server, which
+  never answers (2 s timeout each). The loader's `closed-loop` became `no-haptics` (MobileGestalt hashes
+  property names: base64(md5("MGCopyAnswer" + name))[:22]), plus the cache removal above.
+- **Charging** (`inject/bb12.c`). The kernel's max77705 driver only reads. With a cable: CHG_CNFG_00 (0xb7) = 0x15
+  (charger + buck, watchdog on), CHG_DETAILS_01 (0xb4) low nibble 0xb = off, watchdog expired. backboardd drives
+  the bus itself (GPIO28 SDA / GPIO29 SCL, open drain, through the MMIO selector) and every 30 s writes
+  CHG_CNFG_06 (0xbd) WDTCLR = 01 → state 1 (fast charge). At the firmware's 500 mA the phone still used more
+  than came in; CHG_CNFG_02 (0xb9) [5:0] = 0x1e (1500 mA) and CHG_CNFG_09 (0xc0) = 0x3c, re-applied whenever a
+  cable change resets them. The battery current (fuel gauge 0x36, reg 0x0a, 156.25 uA) is logged.
+- **Speaker**: not started. The kernel's audio code (adsp/sound/speaker) is the POCO X5 Pro's; the S20+ needs its
+  own DSP firmware load, services and amplifier setup.

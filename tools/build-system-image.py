@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """Build the iOS 12 system image (darwin's first part) from Apple's own iOS 12.4.1 root file system.
 
-usage: build-system-image.py ROOTFS-MOUNT WORKDIR [OUT.apfs]
+usage: [MANIFEST=system12/system12-flash.manifest] build-system-image.py ROOTFS-MOUNT WORKDIR [OUT.apfs]
 
 ROOTFS-MOUNT  iPhone X (iPhone10,3/10,6) 16G102 rootfs.dmg, mounted read-only:
                 python3 ios12-tools/fetch12.py   (only that member of the IPSW, from Apple's CDN)
                 hdiutil attach -nobrowse -readonly rootfs.dmg
 WORKDIR       gets system12-tree/ (about 4.5 GB of copied files)
-OUT.apfs      default WORKDIR/system12-flash.apfs (expected sha256 c4b56e39..., 548176 blocks)
+OUT.apfs      default WORKDIR/system12-full.apfs (expected sha256 c3f81427..., 935083 blocks)
+MANIFEST      default system12/system12-full.manifest (197,446 entries: all of Apple's root file system the
+              port uses; tools/make-full-manifest.py). The older, trimmed system12-flash.manifest
+              (-> system12-flash.apfs, sha256 c4b56e39..., 548176 blocks) left out framework resources:
+              web pages drew boxes instead of letters.
 
-system12/system12-flash.manifest lists every file, directory and link with owner, group and mode. Every
+The manifest lists every file, directory and link with owner, group and mode. Every
 regular file in it is one of Apple's, taken from the mount unchanged:
   - at the same path;
   - Applications/X.app/... from private/var/staged_system_apps/X.app/... (apps iOS installs at its first
@@ -24,7 +28,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-MANIFEST = os.path.join(REPO, 'system12', 'system12-flash.manifest')
+MANIFEST = os.environ.get('MANIFEST') or os.path.join(REPO, 'system12', 'system12-full.manifest')
 EXTRA = os.path.join(REPO, 'system12', 'extra')
 
 
@@ -45,7 +49,7 @@ def source(mp, p):
 
 def main():
     mp, work = sys.argv[1:3]
-    out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(work, 'system12-flash.apfs')
+    out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(work, os.path.basename(MANIFEST).replace('.manifest', '.apfs'))
     tree = os.path.join(work, 'system12-tree')
     n = 0
     for line in open(MANIFEST):
